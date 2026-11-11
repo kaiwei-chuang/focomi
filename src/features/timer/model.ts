@@ -1,0 +1,104 @@
+export type Phase = 'focus' | 'break';
+export type TimerStatus = 'ready' | 'running' | 'paused';
+export interface Settings { focus: number; break: number }
+export interface Interval { start: number; end: number }
+export interface Timer {
+  id: string;
+  phase: Phase;
+  status: TimerStatus;
+  durationMs: number;
+  remainingMs: number;
+  runningSince: number | null;
+  intervals: Interval[];
+}
+export interface StudyRecord {
+  id: string;
+  completed: boolean;
+  durationMs: number;
+  intervals: Interval[];
+}
+export interface StudyState { settings: Settings; timer: Timer; records: StudyRecord[] }
+export type TimerAction =
+  | { type: 'start' | 'pause' | 'reset' | 'reconcile'; now: number }
+  | { type: 'settings'; settings: Settings; now: number };
+
+export const MINUTE = 60_000;
+export const DEFAULT_SETTINGS: Settings = { focus: 25, break: 5 };
+
+export function createTimer(phase: Phase, durationMs: number): Timer {
+  return { id: crypto.randomUUID(), phase, durationMs, remainingMs: durationMs,
+    status: 'ready', runningSince: null, intervals: [] };
+}
+
+export function initialStudyState(): StudyState {
+  return { settings: { ...DEFAULT_SETTINGS }, timer: createTimer('focus', 25 * MINUTE), records: [] };
+}
+
+export function validSettings(settings: Settings): boolean {
+  return Number.isInteger(settings.focus) && settings.focus >= 1 && settings.focus <= 180
+    && Number.isInteger(settings.break) && settings.break >= 1 && settings.break <= 60;
+}
+
+export function intervalTotal(intervals: Interval[]): number {
+  return intervals.reduce((total, interval) => total + interval.end - interval.start, 0);
+}
+
+export function remainingTime(timer: Timer, now: number): number {
+  const elapsed = timer.runningSince === null ? 0 : Math.max(0, now - timer.runningSince);
+  return Math.max(0, timer.remainingMs - elapsed);
+}
+
+export function activeFocusTime(timer: Timer, now: number): number {
+  return timer.phase === 'focus' ? timer.durationMs - remainingTime(timer, now) : 0;
+}
+
+function closeInterval(timer: Timer, now: number): Timer {
+  if (timer.runningSince === null) return timer;
+  const end = Math.min(Math.max(now, timer.runningSince), timer.runningSince + timer.remainingMs);
+  return {
+    ...timer, remainingMs: remainingTime(timer, now), runningSince: null,
+    intervals: end > timer.runningSince && timer.phase === 'focus'
+      ? [...timer.intervals, { start: timer.runningSince, end }] : timer.intervals,
+  };
+}
+
+function addRecord(state: StudyState, timer: Timer, completed: boolean): StudyRecord[] {
+  if (timer.phase !== 'focus' || intervalTotal(timer.intervals) === 0
+    || state.records.some(record => record.id === timer.id)) return state.records;
+  return [...state.records, { id: timer.id, completed, durationMs: timer.durationMs, intervals: timer.intervals }];
+}
+
+export function reconcile(state: StudyState, now: number): StudyState {
+  if (state.timer.status !== 'running' || remainingTime(state.timer, now) > 0) return state;
+  const finished = closeInterval(state.timer, now);
+  const phase = finished.phase === 'focus' ? 'break' : 'focus';
+  return {
+    ...state, records: addRecord(state, finished, true),
+    timer: createTimer(phase, state.settings[phase] * MINUTE),
+  };
+}
+
+export function transition(previous: StudyState, action: TimerAction): StudyState {
+  const state = reconcile(previous, action.now);
+  const timer = state.timer;
+  switch (action.type) {
+    case 'reconcile': return state;
+    case 'start':
+      // A stale click at a deadline must not start the next phase automatically.
+      if (state !== previous || timer.status === 'running') return state;
+      return { ...state, timer: { ...timer, status: 'running', runningSince: Math.max(action.now, timer.intervals.at(-1)?.end ?? 0) } };
+    case 'pause':
+      return timer.status !== 'running' ? state : {
+        ...state, timer: { ...closeInterval(timer, action.now), status: 'paused' },
+      };
+    case 'reset': {
+      const stopped = closeInterval(timer, action.now);
+      return { ...state, records: addRecord(state, stopped, false),
+        timer: createTimer(timer.phase, state.settings[timer.phase] * MINUTE) };
+    }
+    case 'settings':
+      if (!validSettings(action.settings)) return state;
+      return { ...state, settings: { ...action.settings }, timer: timer.status === 'ready'
+        ? createTimer(timer.phase, action.settings[timer.phase] * MINUTE) : timer };
+  }
+}
