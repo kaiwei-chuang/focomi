@@ -1,8 +1,9 @@
 import { initialStudyState, intervalTotal, validSettings, type Interval, type StudyState, type Timer } from '../../features/timer/model';
 import { providers, type MusicProvider } from '../../features/music/providers';
+import { validGoalHours } from '../../features/goals/model';
 
 export const STORAGE_KEY = 'study-grove:v1';
-export interface AppState extends StudyState { theme: 'light' | 'dark'; music: MusicProvider }
+export interface AppState extends StudyState { theme: 'light' | 'dark'; music: MusicProvider; weeklyGoalHours: number | null }
 interface StoragePort { getItem(key: string): string | null; setItem(key: string, value: string): void }
 export type StorageAccess = () => StoragePort;
 const browserStorage: StorageAccess = () => window.localStorage;
@@ -43,6 +44,7 @@ export function validState(value: unknown): value is AppState {
   if (!object(value) || !object(value.settings) || !number(value.settings.focus) || !number(value.settings.break)
     || !validSettings({ focus: value.settings.focus, break: value.settings.break })
     || (value.theme !== 'light' && value.theme !== 'dark')
+    || (value.weeklyGoalHours !== null && !validGoalHours(value.weeklyGoalHours))
     || !providers.some(provider => provider.id === value.music)
     || !validTimer(value.timer) || !Array.isArray(value.records)) return false;
   const ids = new Set([value.timer.id]);
@@ -58,7 +60,7 @@ export function validState(value: unknown): value is AppState {
 }
 
 export function freshState(theme: 'light' | 'dark' = 'light'): AppState {
-  return { ...initialStudyState(), theme, music: 'spotify' };
+  return { ...initialStudyState(), theme, music: 'spotify', weeklyGoalHours: null };
 }
 
 export function loadState(access: StorageAccess = browserStorage, theme: 'light' | 'dark' = 'light'): { state: AppState; warning: string | null } {
@@ -66,8 +68,12 @@ export function loadState(access: StorageAccess = browserStorage, theme: 'light'
     const raw = access().getItem(STORAGE_KEY);
     if (raw === null) return { state: freshState(theme), warning: null };
     const data: unknown = JSON.parse(raw);
-    if (!object(data) || data.version !== 1 || !validState(data.state)) throw new Error('Invalid saved data');
-    return { state: data.state, warning: null };
+    if (!object(data) || data.version !== 1 || !object(data.state)) throw new Error('Invalid saved data');
+    const savedGoal = data.state.weeklyGoalHours;
+    const invalidGoal = savedGoal !== undefined && savedGoal !== null && !validGoalHours(savedGoal);
+    const state = { ...data.state, weeklyGoalHours: validGoalHours(savedGoal) ? savedGoal : null };
+    if (!validState(state)) throw new Error('Invalid saved data');
+    return { state, warning: invalidGoal ? 'The saved weekly goal was invalid and has been cleared. Your study history and other settings were preserved.' : null };
   } catch {
     return { state: freshState(theme), warning: 'Saved data could not be loaded. You can still study, but previous progress may be unavailable.' };
   }

@@ -137,6 +137,26 @@ h2 { font-size: 17px; font-weight: 600; letter-spacing: -.4px; }
 .metric-label > span { color: var(--primary); font-size: 18px; }
 .metric-value { font-size: 27px; font-weight: 500; letter-spacing: -1px; margin: 15px 0 8px; }
 .metric .small { font-size: 10px; line-height: 1.5; }
+.weekly-goal-panel { grid-column: 1 / -1; padding: 26px; }
+.goal-totals { display: flex; flex-wrap: wrap; gap: 20px 44px; margin: 24px 0; }
+.goal-totals > div { min-width: 0; }
+.goal-totals dt { font-size: 11px; color: var(--muted); }
+.goal-totals dd { margin: 8px 0 0; font-size: 23px; overflow-wrap: anywhere; }
+.goal-percentage { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--muted); margin-bottom: 9px; }
+.goal-percentage strong { color: var(--primary); }
+.goal-track { height: 10px; border-radius: 8px; background: var(--track); overflow: hidden; }
+.goal-track > div { height: 100%; background: var(--primary); }
+.goal-achievement { color: var(--primary); font-size: 12px; line-height: 1.6; }
+.goal-achievement:not(:empty) { margin-top: 14px; }
+.goal-form { margin-top: 24px; }
+.goal-fields { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.goal-fields label { font-size: 11px; color: var(--muted); min-width: 0; width: 200px; max-width: 100%; }
+.goal-fields input { display: block; width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 9px; margin-top: 6px; }
+.goal-fields input[aria-invalid='true'] { border-color: var(--primary); outline: 2px solid var(--primary); }
+.goal-fields .secondary { min-height: 38px; }
+.goal-form .small, .goal-accounting-note { margin-top: 12px; line-height: 1.6; }
+.goal-save-message:empty { display: none; }
+.goal-error { color: var(--text); font-weight: 600; }
 .activity-panel { padding: 26px 26px 16px; }
 .subtle-badge { background: var(--bg); color: var(--muted); font-size: 9px; border: 1px solid var(--border); }
 .chart { display: flex; gap: 15px; margin: 25px 0 20px; }
@@ -187,7 +207,7 @@ footer svg { height: 15px; width: 15px; }
   .main-content { margin-left: 200px; width: calc(100% - 200px); padding: 0 25px; }
   .gentle-badge { display: none; }
   .dashboard-grid { gap: 17px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  .timer-panel, .music-panel, .activity-panel, .friends-panel { padding-left: 20px; padding-right: 20px; }
+  .timer-panel, .music-panel, .weekly-goal-panel, .activity-panel, .friends-panel { padding-left: 20px; padding-right: 20px; }
   .friend-detail p { max-width: 100px; }
   .friends-panel .panel-heading { align-items: flex-start; }
   .friends-panel .subtle-badge { padding: 5px 7px; }
@@ -219,12 +239,13 @@ footer svg { height: 15px; width: 15px; }
   .page-heading > div > p:last-child { max-width: 290px; font-size: 11px; }
   .dashboard-grid { grid-template-columns: minmax(0, 1fr); gap: 17px; }
   .timer-panel { grid-row: 1; padding-top: 23px; }
-  .music-panel { grid-row: 4; padding: 23px 20px; }
+  .music-panel { grid-row: 5; padding: 23px 20px; }
   .metrics { grid-row: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .metric { padding: 17px 15px; }
   .metric-value { font-size: 26px; }
-  .activity-panel { grid-row: 3; padding-top: 23px; }
-  .friends-panel { grid-row: 5; padding-top: 23px; }
+  .weekly-goal-panel { grid-row: 3; padding-top: 23px; }
+  .activity-panel { grid-row: 4; padding-top: 23px; }
+  .friends-panel { grid-row: 6; padding-top: 23px; }
   .timer-orbit { width: 255px; }
   .timer-digits { font-size: 57px; }
   .active-time span { display: block; }
