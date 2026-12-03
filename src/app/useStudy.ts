@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { reconcile, transition, type TimerAction } from '../features/timer/model';
 import { loadState, saveState, type AppState } from '../lib/storage';
+import { validGoalHours } from '../features/goals/model';
 
 export function useStudy() {
   const [initial] = useState(() => {
@@ -52,5 +53,11 @@ export function useStudy() {
     setState(current => ({ ...current, ...values }));
   }
 
-  return { state, now, warning, dispatch, updatePreferences };
+  function updateWeeklyGoal(hours: number): boolean {
+    if (!validGoalHours(hours)) return false;
+    setState(current => ({ ...current, weeklyGoalHours: hours }));
+    return true;
+  }
+
+  return { state, now, warning, dispatch, updatePreferences, updateWeeklyGoal };
 }

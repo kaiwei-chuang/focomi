@@ -1,7 +1,10 @@
 import { statistics, formatDuration } from './model';
 import type { StudyRecord } from '../timer/model';
+import { WeeklyGoalPanel } from '../goals/WeeklyGoalPanel';
 
-export function StatisticsPanel({ records, now }: { records: StudyRecord[]; now: number }) {
+interface Props { records: StudyRecord[]; now: number; goalHours: number | null; onSaveGoal(hours: number): boolean }
+
+export function StatisticsPanel({ records, now, goalHours, onSaveGoal }: Props) {
   const stats = statistics(records, now);
   const metrics = [
     { label: 'Studied today', value: formatDuration(stats.todayMs), note: 'A little progress counts', icon: '◷' },
@@ -14,6 +17,7 @@ export function StatisticsPanel({ records, now }: { records: StudyRecord[]; now:
     <section className="metrics" aria-label="Learning statistics">
       {metrics.map(metric => <article className="metric panel" key={metric.label}><div className="metric-label"><h2>{metric.label}</h2><span aria-hidden="true">{metric.icon}</span></div><p className="metric-value">{metric.value}</p><p className="small">{metric.note}</p></article>)}
     </section>
+    <WeeklyGoalPanel goalHours={goalHours} studiedMs={stats.weekMs} onSave={onSaveGoal}/>
     <section className="panel activity-panel" aria-labelledby="activity-heading" id="progress">
       <div className="panel-heading"><div><p className="eyebrow">SMALL STEPS, STEADY GROWTH</p><h2 id="activity-heading">Your study rhythm</h2></div><span className="subtle-badge">Last 7 days</span></div>
       <div className="chart" role="img" aria-label={stats.days.map(day => `${new Date(day.start).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}: ${formatDuration(day.totalMs)}`).join('; ')}>

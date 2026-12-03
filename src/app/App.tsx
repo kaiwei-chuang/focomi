@@ -6,7 +6,7 @@ import { MusicPanel } from '../features/music/MusicPanel';
 import { FriendsPanel } from '../features/friends/FriendsPanel';
 
 export function App() {
-  const { state, now, warning, dispatch, updatePreferences } = useStudy();
+  const { state, now, warning, dispatch, updatePreferences, updateWeeklyGoal } = useStudy();
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to content</a>
     <aside className="sidebar">
@@ -22,7 +22,7 @@ export function App() {
       <div className="dashboard-grid">
         <TimerPanel timer={state.timer} settings={state.settings} now={now} dispatch={dispatch}/>
         <MusicPanel selected={state.music} onSelect={music => updatePreferences({ music })}/>
-        <StatisticsPanel records={state.records} now={now}/>
+        <StatisticsPanel records={state.records} now={now} goalHours={state.weeklyGoalHours} onSaveGoal={updateWeeklyGoal}/>
         <FriendsPanel/>
       </div>
       <footer><Leaf/><span>A little more focused. A little further along.</span><span className="footer-meta">Made for your own pace.</span></footer>
