@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshState, loadState, saveState, STORAGE_KEY, validState, type StorageAccess } from './index';
-import { MINUTE, reconcile, transition } from '../../features/timer/model';
+import { GOAL_OUTCOMES, MINUTE, reconcile, transition } from '../../features/timer/model';
 
 function memory() {
   const values = new Map<string, string>();
@@ -105,5 +105,103 @@ describe('versioned browser storage', () => {
     expect(validState({ ...state, timer: { ...state.timer, remainingMs: MINUTE } })).toBe(false);
     expect(validState({ ...state, theme: ['light'] })).toBe(false);
     expect(validState({ ...state, timer: { ...state.timer, intervals: [{ start: 2, end: 1 }] } })).toBe(false);
+  });
+
+  it('loads an unmodified legacy v1 record without prompting for a review', () => {
+    const { access, values } = memory();
+    const legacy = { ...freshState('dark'), records: [{ id: 'legacy-session', completed: true,
+      durationMs: MINUTE, intervals: [{ start: now - MINUTE, end: now }] }] };
+    values.set(STORAGE_KEY, JSON.stringify({ version: 1, state: legacy }));
+    expect(loadState(access)).toEqual({ state: legacy, warning: null });
+    expect(loadState(access).state.records[0].review).toBeUndefined();
+    expect(saveState(legacy, access)).toBeNull();
+    expect(loadState(access).state).toEqual(legacy);
+  });
+
+  it('round-trips ready and paused goals, then recovers a pending review at the deadline', () => {
+    const { access } = memory();
+    const state = freshState();
+    let current = { ...state, ...transition(state, { type: 'goal', timerId: state.timer.id, goal: '  Learn storage  ', now }) };
+    saveState(current, access);
+    expect(loadState(access).state.timer.goal).toBe('  Learn storage  ');
+    current = { ...current, ...transition(loadState(access).state, { type: 'start', now }) };
+    current = { ...current, ...transition(current, { type: 'pause', now: now + MINUTE }) };
+    saveState(current, access);
+    expect(loadState(access).state.timer).toMatchObject({ status: 'paused', goal: 'Learn storage' });
+    current = { ...current, ...transition(loadState(access).state, { type: 'start', now: now + 5 * MINUTE }) };
+    saveState(current, access);
+    const recovered = loadState(access).state;
+    current = { ...recovered, ...reconcile(recovered, now + 100 * MINUTE) };
+    saveState(current, access);
+    expect(loadState(access).state.records[0]).toMatchObject({ goal: 'Learn storage', completedAt: now + 29 * MINUTE, review: null });
+    expect(reconcile(loadState(access).state, now + 200 * MINUTE).records).toHaveLength(1);
+  });
+
+  it.each(GOAL_OUTCOMES)('persists saved outcome %s and reflection across refresh', outcome => {
+    const { access } = memory();
+    const fresh = freshState();
+    const ready = transition(fresh, { type: 'goal', timerId: fresh.timer.id, goal: 'Finish reading', now });
+    const completed = reconcile(transition(ready, { type: 'start', now }), now + 25 * MINUTE);
+    const reviewed = { ...fresh, ...transition(completed, { type: 'review', recordId: completed.records[0].id,
+      outcome, reflection: '  Read with fewer distractions.  ', now: now + 30 * MINUTE }) };
+    saveState(reviewed, access);
+    expect(loadState(access)).toEqual({ state: reviewed, warning: null });
+    expect(loadState(access).state.records[0].review).toEqual({ outcome, reflection: 'Read with fewer distractions.' });
+  });
+
+  it('preserves multiple pending reviews alongside no-goal and incomplete records', () => {
+    const { access } = memory();
+    const fresh = freshState();
+    let current = transition(fresh, { type: 'start', now });
+    current = reconcile(current, now + 25 * MINUTE);
+    current = transition(current, { type: 'start', now: now + 30 * MINUTE });
+    current = reconcile(current, now + 35 * MINUTE);
+    current = transition(current, { type: 'start', now: now + 40 * MINUTE });
+    current = reconcile(current, now + 65 * MINUTE);
+    current = transition(current, { type: 'start', now: now + 70 * MINUTE });
+    current = reconcile(current, now + 75 * MINUTE);
+    current = transition(current, { type: 'start', now: now + 80 * MINUTE });
+    current = transition(current, { type: 'reset', now: now + 81 * MINUTE });
+    const saved = { ...fresh, ...current };
+    expect(validState(saved)).toBe(true);
+    saveState(saved, access);
+    expect(loadState(access).state.records.map(record => record.review)).toEqual([null, null, undefined]);
+    const reviewed = { ...saved, ...transition(saved, { type: 'review', recordId: saved.records[0].id,
+      outcome: null, reflection: '', now: now + 90 * MINUTE }) };
+    saveState(reviewed, access);
+    expect(loadState(access).state.records[0].review).toEqual({ outcome: null, reflection: '' });
+    expect(loadState(access).state.records[1].review).toBeNull();
+  });
+
+  it('rejects malformed goal, timestamp, outcome, and reflection metadata', () => {
+    const fresh = freshState();
+    const ready = transition(fresh, { type: 'goal', timerId: fresh.timer.id, goal: 'A goal', now });
+    const finished = { ...fresh, ...reconcile(transition(ready, { type: 'start', now }), now + 25 * MINUTE) };
+    for (const patch of [
+      { goal: 123 }, { goal: '' }, { goal: 'x'.repeat(141) }, { goal: ' untrimmed ' },
+      { completedAt: now }, { completedAt: null }, { completedAt: undefined, review: null },
+      { review: 'completed' }, { review: {} },
+      { review: { outcome: 'unknown', reflection: '' } },
+      { review: { outcome: null, reflection: '' } },
+      { review: { outcome: 'Completed', reflection: 'x'.repeat(501) } },
+      { review: { outcome: 'Completed', reflection: ' untrimmed ' } },
+      { goal: undefined, review: { outcome: 'Completed', reflection: '' } },
+    ]) expect(validState({ ...finished, records: [{ ...finished.records[0], ...patch }] })).toBe(false);
+    expect(validState({ ...fresh, timer: { ...fresh.timer, goal: 'x'.repeat(141) } })).toBe(false);
+    expect(validState({ ...fresh, timer: { ...fresh.timer, phase: 'break', goal: 'Break goal' } })).toBe(false);
+  });
+
+  it('preserves reviewed sessions when repairing an invalid weekly goal', () => {
+    const { access, values } = memory();
+    const fresh = freshState();
+    const ready = transition(fresh, { type: 'goal', timerId: fresh.timer.id, goal: 'Read chapters', now });
+    const complete = reconcile(transition(ready, { type: 'start', now }), now + 25 * MINUTE);
+    const reviewed = { ...fresh, ...transition(complete, { type: 'review', recordId: complete.records[0].id,
+      outcome: 'Completed', reflection: 'Made progress', now: now + 26 * MINUTE }) };
+    values.set(STORAGE_KEY, JSON.stringify({ version: 1, state: { ...reviewed, weeklyGoalHours: -1 } }));
+    const loaded = loadState(access);
+    expect(loaded.warning).toContain('weekly goal');
+    expect(loaded.state.weeklyGoalHours).toBeNull();
+    expect(loaded.state.records[0].review).toEqual({ outcome: 'Completed', reflection: 'Made progress' });
   });
 });
