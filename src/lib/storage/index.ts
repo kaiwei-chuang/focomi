@@ -1,4 +1,4 @@
-import { initialStudyState, intervalTotal, validSettings, type Interval, type StudyState, type Timer } from '../../features/timer/model';
+import { GOAL_MAX_LENGTH, GOAL_OUTCOMES, REFLECTION_MAX_LENGTH, initialStudyState, intervalTotal, validSettings, type Interval, type StudyState, type Timer } from '../../features/timer/model';
 import { providers, type MusicProvider } from '../../features/music/providers';
 
 export const STORAGE_KEY = 'study-grove:v1';
@@ -11,6 +11,9 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 function number(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value) && value >= 0; }
+function goal(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === 'string' && value.length <= GOAL_MAX_LENGTH);
+}
 function intervals(value: unknown): value is Interval[] {
   if (!Array.isArray(value)) return false;
   let previous = 0;
@@ -29,7 +32,9 @@ function validTimer(value: unknown): value is Timer {
     || value.durationMs > (value.phase === 'focus' ? 180 : 60) * 60_000
     || value.durationMs % 60_000 !== 0
     || !number(value.remainingMs) || value.remainingMs > value.durationMs || value.remainingMs === 0
-    || !intervals(value.intervals)) return false;
+    || !intervals(value.intervals) || !goal(value.goal)
+    || (value.phase === 'break' && value.goal !== undefined)
+    || (value.status !== 'ready' && value.goal !== undefined && (!value.goal || value.goal !== value.goal.trim()))) return false;
   if (value.status === 'running') {
     if (!number(value.runningSince) || value.runningSince > 8.64e15
       || value.intervals.some(interval => interval.end > (value.runningSince as number))) return false;
@@ -50,8 +55,21 @@ export function validState(value: unknown): value is AppState {
     if (!object(record) || typeof record.id !== 'string' || !record.id || ids.has(record.id)
       || typeof record.completed !== 'boolean' || !number(record.durationMs)
       || record.durationMs < 60_000 || record.durationMs > 180 * 60_000 || record.durationMs % 60_000 !== 0
-      || !intervals(record.intervals)) return false;
+      || !intervals(record.intervals) || !goal(record.goal)
+      || (record.goal !== undefined && (!record.goal || record.goal !== record.goal.trim()))) return false;
     ids.add(record.id);
+    if (record.completedAt !== undefined && (!record.completed || !number(record.completedAt)
+      || record.completedAt !== record.intervals.at(-1)?.end)) return false;
+    if (record.review !== undefined) {
+      if (!record.completed || record.completedAt === undefined) return false;
+      if (record.review !== null) {
+        const review = record.review;
+        if (!object(review) || typeof review.reflection !== 'string'
+          || review.reflection.length > REFLECTION_MAX_LENGTH
+          || review.reflection !== review.reflection.trim()
+          || (record.goal ? !GOAL_OUTCOMES.some(outcome => outcome === review.outcome) : review.outcome !== null)) return false;
+      }
+    }
     const total = intervalTotal(record.intervals);
     return total > 0 && (record.completed ? total === record.durationMs : total < record.durationMs);
   });

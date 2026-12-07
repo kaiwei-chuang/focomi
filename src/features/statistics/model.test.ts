@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nextDay, startOfDay, statistics } from './model';
-import type { StudyRecord } from '../timer/model';
+import { GOAL_OUTCOMES, type StudyRecord } from '../timer/model';
 
 function record(start: string, end: string, completed = true): StudyRecord {
   const interval = { start: new Date(start).getTime(), end: new Date(end).getTime() };
@@ -29,6 +29,13 @@ describe('local calendar statistics', () => {
   it('includes partial records in totals but excludes them from count and average', () => {
     const records = [record('2026-11-11T10:00:00', '2026-11-11T10:25:00'), record('2026-11-11T11:00:00', '2026-11-11T11:10:00', false)];
     expect(statistics(records, new Date('2026-11-11T12:00:00').getTime())).toMatchObject({ todayMs: 35 * 60_000, weekMs: 35 * 60_000, completed: 1, averageMs: 25 * 60_000 });
+  });
+
+  it.each(GOAL_OUTCOMES)('keeps calendar accounting and completed counts independent of goal outcome %s', outcome => {
+    const records = [record('2026-11-10T23:50:00', '2026-11-11T00:10:00'), record('2026-11-11T11:00:00', '2026-11-11T11:10:00', false)];
+    const time = new Date('2026-11-11T12:00:00').getTime();
+    const reviewed = records.map(item => item.completed ? { ...item, goal: 'Read', completedAt: item.intervals.at(-1)!.end, review: { outcome, reflection: 'Tomorrow, continue.' } } : item);
+    expect(statistics(reviewed, time)).toEqual(statistics(records, time));
   });
 
   it('handles the 23-hour spring-forward day using calendar arithmetic', () => {
