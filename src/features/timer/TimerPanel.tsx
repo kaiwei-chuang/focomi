@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { activeFocusTime, remainingTime, validSettings, type Settings, type Timer, type TimerAction } from './model';
+import { GOAL_MAX_LENGTH, activeFocusTime, remainingTime, validSettings, type Settings, type Timer, type TimerAction } from './model';
 import { formatDuration } from '../statistics/model';
 import { Leaf } from '../../app/Icons';
 
@@ -45,6 +45,12 @@ export function TimerPanel({ timer, settings, now, dispatch }: Props) {
       <div className="timer-content"><Leaf/><span className="timer-digits" role="timer" aria-label={`${focus ? 'Focus' : 'Break'} time remaining`}>{display}</span><span className="timer-state" role="status">{timer.status.charAt(0).toUpperCase() + timer.status.slice(1)}</span></div>
     </div>
     <p className="timer-caption">{status}</p>
+    {focus && (timer.status === 'ready'
+      ? <label className="session-goal">Session goal <span className="small">(optional, {GOAL_MAX_LENGTH} characters max)</span>
+        <input type="text" maxLength={GOAL_MAX_LENGTH} value={timer.goal ?? ''} placeholder="What would you like to work on?"
+          onChange={event => dispatch({ type: 'goal', timerId: timer.id, goal: event.target.value, now: Date.now() })}/>
+      </label>
+      : <p className="active-goal"><strong>Session goal</strong><span>{timer.goal || 'No goal set'}</span></p>)}
     <div className="timer-actions">
       <button className="primary" onClick={() => dispatch({ type: timer.status === 'running' ? 'pause' : 'start', now: Date.now() })}><span aria-hidden="true">{timer.status === 'running' ? 'Ⅱ' : '▶'}</span>{timer.status === 'running' ? 'Pause' : timer.status === 'paused' ? 'Resume' : focus ? 'Start focus' : 'Start break'}</button>
       <button className="reset-button" onClick={() => dispatch({ type: 'reset', now: Date.now() })} aria-label="Reset timer"><span aria-hidden="true">↺</span>Reset</button>

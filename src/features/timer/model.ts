@@ -2,6 +2,11 @@ export type Phase = 'focus' | 'break';
 export type TimerStatus = 'ready' | 'running' | 'paused';
 export interface Settings { focus: number; break: number }
 export interface Interval { start: number; end: number }
+export const GOAL_MAX_LENGTH = 140;
+export const REFLECTION_MAX_LENGTH = 500;
+export const GOAL_OUTCOMES = ['Completed', 'Partially Completed', 'Not Completed'] as const;
+export type GoalOutcome = typeof GOAL_OUTCOMES[number];
+export interface SessionReview { outcome: GoalOutcome | null; reflection: string }
 export interface Timer {
   id: string;
   phase: Phase;
@@ -10,17 +15,24 @@ export interface Timer {
   remainingMs: number;
   runningSince: number | null;
   intervals: Interval[];
+  goal?: string;
 }
 export interface StudyRecord {
   id: string;
   completed: boolean;
   durationMs: number;
   intervals: Interval[];
+  goal?: string;
+  completedAt?: number;
+  // Missing metadata belongs to legacy records; null means a review is pending.
+  review?: SessionReview | null;
 }
 export interface StudyState { settings: Settings; timer: Timer; records: StudyRecord[] }
 export type TimerAction =
   | { type: 'start' | 'pause' | 'reset' | 'reconcile'; now: number }
-  | { type: 'settings'; settings: Settings; now: number };
+  | { type: 'settings'; settings: Settings; now: number }
+  | { type: 'goal'; timerId: string; goal: string; now: number }
+  | { type: 'review'; recordId: string; outcome: GoalOutcome | null; reflection: string; now: number };
 
 export const MINUTE = 60_000;
 export const DEFAULT_SETTINGS: Settings = { focus: 25, break: 5 };
@@ -65,7 +77,11 @@ function closeInterval(timer: Timer, now: number): Timer {
 function addRecord(state: StudyState, timer: Timer, completed: boolean): StudyRecord[] {
   if (timer.phase !== 'focus' || intervalTotal(timer.intervals) === 0
     || state.records.some(record => record.id === timer.id)) return state.records;
-  return [...state.records, { id: timer.id, completed, durationMs: timer.durationMs, intervals: timer.intervals }];
+  return [...state.records, {
+    id: timer.id, completed, durationMs: timer.durationMs, intervals: timer.intervals,
+    ...(timer.goal ? { goal: timer.goal } : {}),
+    ...(completed ? { completedAt: timer.intervals.at(-1)!.end, review: null } : {}),
+  }];
 }
 
 export function reconcile(state: StudyState, now: number): StudyState {
@@ -86,7 +102,7 @@ export function transition(previous: StudyState, action: TimerAction): StudyStat
     case 'start':
       // A stale click at a deadline must not start the next phase automatically.
       if (state !== previous || timer.status === 'running') return state;
-      return { ...state, timer: { ...timer, status: 'running', runningSince: Math.max(action.now, timer.intervals.at(-1)?.end ?? 0) } };
+      return { ...state, timer: { ...timer, goal: timer.goal?.trim() || undefined, status: 'running', runningSince: Math.max(action.now, timer.intervals.at(-1)?.end ?? 0) } };
     case 'pause':
       return timer.status !== 'running' ? state : {
         ...state, timer: { ...closeInterval(timer, action.now), status: 'paused' },
@@ -99,6 +115,17 @@ export function transition(previous: StudyState, action: TimerAction): StudyStat
     case 'settings':
       if (!validSettings(action.settings)) return state;
       return { ...state, settings: { ...action.settings }, timer: timer.status === 'ready'
-        ? createTimer(timer.phase, action.settings[timer.phase] * MINUTE) : timer };
+        ? { ...createTimer(timer.phase, action.settings[timer.phase] * MINUTE), ...(timer.goal !== undefined ? { goal: timer.goal } : {}) } : timer };
+    case 'goal':
+      if (timer.id !== action.timerId || timer.phase !== 'focus' || timer.status !== 'ready'
+        || action.goal.length > GOAL_MAX_LENGTH) return state;
+      return { ...state, timer: { ...timer, goal: action.goal } };
+    case 'review': {
+      const record = state.records.find(item => item.id === action.recordId);
+      if (!record?.completed || record.review !== null || action.reflection.length > REFLECTION_MAX_LENGTH
+        || (record.goal ? !GOAL_OUTCOMES.some(outcome => outcome === action.outcome) : action.outcome !== null)) return state;
+      return { ...state, records: state.records.map(item => item.id === record.id
+        ? { ...item, review: { outcome: action.outcome, reflection: action.reflection.trim() } } : item) };
+    }
   }
 }
