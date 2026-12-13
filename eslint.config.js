@@ -7,6 +7,7 @@ import globals from 'globals';
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'playwright-report/**', 'test-results/**'] },
   js.configs.recommended,
+  { files: ['server/**/*.mjs'], languageOptions: { globals: { ...globals.node, fetch: 'readonly', URL: 'readonly' } } },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } }, globals: { ...globals.browser, ...globals.node } },
