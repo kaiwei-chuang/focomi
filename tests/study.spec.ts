@@ -105,7 +105,7 @@ test('settings validate whole-minute bounds and preserve the active session', as
   await expect(page.getByRole('timer')).toHaveText('01:00');
 });
 
-test('music links, theme, and provider selection persist; friends are labeled demos', async ({ page }) => {
+test('music links, theme, and provider selection persist; friend statuses require live presence', async ({ page }) => {
   await open(page);
   const dark = page.getByRole('button', { name: 'Switch to dark mode' });
   if (await dark.count()) await dark.click();
@@ -120,8 +120,9 @@ test('music links, theme, and provider selection persist; friends are labeled de
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Apple Music' })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByText('Demo data', { exact: true })).toBeVisible();
-  for (const status of ['Studying', 'On Break', 'Offline']) await expect(page.getByText(status, { exact: true })).toBeVisible();
+  await expect(page.getByText('Live friends', { exact: true })).toBeVisible();
+  await expect(page.getByText('Demo data', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Alex Chen', { exact: true })).toHaveCount(0);
 });
 
 test('invalid saved data gives a warning and leaves the app usable', async ({ page }) => {

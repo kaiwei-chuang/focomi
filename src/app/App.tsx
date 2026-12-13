@@ -23,7 +23,7 @@ export function App() {
         <TimerPanel timer={state.timer} settings={state.settings} now={now} dispatch={dispatch}/>
         <MusicPanel selected={state.music} onSelect={music => updatePreferences({ music })}/>
         <StatisticsPanel records={state.records} now={now} goalHours={state.weeklyGoalHours} onSaveGoal={updateWeeklyGoal}/>
-        <FriendsPanel/>
+        <FriendsPanel timer={state.timer}/>
       </div>
       <footer><Leaf/><span>A little more focused. A little further along.</span><span className="footer-meta">Made for your own pace.</span></footer>
     </main>
