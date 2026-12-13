@@ -1,6 +1,6 @@
 # Study Grove
 
-A responsive study companion built with React, TypeScript, and Vite. Includes a Pomodoro timer, persistent learning statistics, optional weekly study goals, external music-service links, demo friends, and light/dark themes. No backend, credentials, or paid services are required.
+A responsive study companion built with React, TypeScript, and Vite. Includes a Pomodoro timer, persistent learning statistics, optional weekly study goals, external music-service links, opt-in live friend presence, and light/dark themes. The study dashboard works locally without an account; optional friend presence requires the small self-hosted Node service and member invite tokens.
 
 ## Run locally
 
@@ -24,11 +24,28 @@ Open the local URL printed by Vite. For a production preview, run `npm run build
 - Weekly goals are optional and can be created or edited in fractional hours in the Weekly Goal panel below the statistics cards. Only finalized focus time counts, using the same weekly total as learning statistics. The panel shows studied and remaining time, a whole percentage rounded down and capped at 100%, and an achievement message at the exact target. Duration labels use the existing whole-minute formatting (`<1 min` for a positive duration below one minute).
 - Goal edits apply immediately. Weekly progress rolls over at local Monday midnight while the target and historical records remain. Updates occur within one second while the page executes or on the first reconciliation after resuming. Positive finite hours must round to a safe positive number of milliseconds; unsupported values leave the saved goal unchanged.
 - Settings, timer, study records, weekly goal, theme, and selected music provider are stored under the versioned `study-grove:v1` localStorage key. Running timers continue to their original deadline while the page is closed. Paused timers stay paused. Legacy saves without a goal retain their data with an unset target. Invalid goal-only data clears the goal with a warning and preserves valid history and other settings. Other invalid/unavailable storage shows a warning and falls back to a usable in-memory state.
-- Music opens Spotify, YouTube Music, or Apple Music in a new tab. Friends are explicitly labeled demo data; their statuses are illustrative.
+- Music opens Spotify, YouTube Music, or Apple Music in a new tab. Friends are opt-in and come from a private presence server; no sample users are shown.
 
 ## Architecture
 
 `src/features/timer/model.ts` contains pure timer transitions and accounting. `src/features/statistics/model.ts` performs local-calendar aggregation. `src/features/goals/model.ts` validates targets and derives progress from the existing weekly total; no separate progress counter is persisted. `src/lib/storage/` validates versioned data and handles persistence failures. `src/app/useStudy.ts` connects the domain to React, saves meaningful changes, and reconciles on periodic ticks, tab visibility changes, and window focus. Display ticks do not write storage. Feature panels compose the dashboard, and the friends source is isolated for a future real-time adapter.
+
+## Live friends (optional)
+
+The Friends Panel shows actual presence, not demo contacts. Each member connects to the **same** privately hosted Node presence server with an individual invite token. Friends are populated from the configured allowlist. The server shares only display name and current presence: Online, Studying, On Break, or Offline. Study history, session goals, and timer durations stay in browser storage and are not sent to other users.
+
+**Local two-browser setup (Node.js 22.12+):**
+
+1. Generate a different random token per friend: `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+2. Copy `.env.presence.example` to `.env.presence`; edit the JSON user array with unique user IDs, names, and **different** generated tokens. The private `.env.presence` file is git-ignored.
+3. Start the presence server with `npm run presence`; in another terminal run `npm run dev`. Use two browsers or separate profiles and connect each with a different token.
+4. For a production-style deployment, run `npm run build` and `npm run presence`, then open the presence service address. It serves built static UI and the presence API together.
+
+For **friends on other devices**, deploy the presence service on a trusted machine accessible to each device, preferably behind Tailscale and HTTPS. Change `FOCOMI_PRESENCE_HOST` only when needed; default is loopback. Set `FOCOMI_ALLOWED_ORIGINS` to every exact page origin used (scheme, host, and optional port), and set `FOCOMI_COOKIE_SECURE=1` when traffic reaches the browser over HTTPS. Never expose the unsecured HTTP service or token file to the public Internet. For a different development origin, Vite's proxy still targets the local service.
+
+This MVP is for a **small trusted group** (up to 50 preconfigured members), not public signup. There is no registration UI or friend invitation service; configuring a new friend requires editing `.env.presence` and restarting the Node server. Sessions are held in memory for up to eight hours and disappear on server restart. A visible tab heartbeats every ~20 seconds; missing heartbeats for >60 seconds makes that friend Offline. Hidden/closed tabs expire naturally. Multiple browser sessions per user are supported. No persistent social history or third-party accounts are used.
+
+Security note: give each friend only their own token privately, never via a URL, repository, screenshot, or chat log. Rotate compromised tokens in the server config, then restart the server (which invalidates all current sessions). If the service is deployed publicly, add production-grade TLS, monitoring, abuse controls and persistent account management before treating it as Internet-ready.
 
 ## Verification
 
@@ -52,6 +69,6 @@ Weekly Goals Writer verification: clean dependency installation, lint, applicati
 - Browser storage has no cross-device sync or backup; clearing site data removes progress.
 - Device-clock or timezone changes can affect accounting. Negative elapsed time is clamped, and resumed intervals cannot overlap earlier intervals. Timestamp corrections cannot reconstruct real elapsed time.
 - Timers reconcile when the page executes again; no background notifications or server jobs run while it is closed.
-- No authentication, live social synchronization, or embedded music playback is included.
+- The optional presence server has invite-token authentication, live friend status and no persistent database. Embedded music playback is not included.
 
 The approved requirements are preserved in [PLANNER_SPEC.md](PLANNER_SPEC.md) and [WEEKLY_GOALS_SPEC.md](WEEKLY_GOALS_SPEC.md). The current implementation handoff is in [review/WEEKLY_GOALS_HANDOFF.md](review/WEEKLY_GOALS_HANDOFF.md); [review/WRITER_HANDOFF.md](review/WRITER_HANDOFF.md) preserves the original dashboard handoff.

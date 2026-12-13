@@ -20,7 +20,7 @@ describe('dashboard composition smoke tests', () => {
   it('renders all four MVP features with empty real statistics and demo labels', () => {
     browser();
     const html = renderToStaticMarkup(<App/>);
-    for (const label of ['Your focus space', 'Your study rhythm', 'Weekly goal', 'No weekly goal yet', 'Find your soundtrack', 'In good company', 'Demo data', 'Studying', 'On Break', 'Offline', '25:00', '0 min']) expect(html).toContain(label);
+    for (const label of ['Your focus space', 'Your study rhythm', 'Weekly goal', 'No weekly goal yet', 'Find your soundtrack', 'In good company', 'Live friends', 'Checking friend connection…', '25:00', '0 min']) expect(html).toContain(label);
     expect(html).not.toContain('role="progressbar"');
     expect(html).toContain('https://open.spotify.com/');
     expect(html).toContain('Skip to content');

@@ -259,3 +259,25 @@ footer svg { height: 15px; width: 15px; }
   .footer-meta { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* Friend presence is opt-in and shown only for authenticated members. */
+.presence-connect { display: grid; gap: 10px; margin-bottom: 14px; }
+.presence-connect label { font-size: 11px; color: var(--muted); }
+.presence-connect input { width: 100%; min-width: 0; padding: 11px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--bg); }
+.presence-connect .secondary { min-height: 44px; }
+.presence-connect .secondary:disabled { opacity: .65; cursor: progress; }
+.presence-connect .small { line-height: 1.6; }
+.presence-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 16px; }
+.presence-account strong { font-weight: 650; color: var(--text); }
+.presence-disconnect { padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--muted); font-size: 10px; flex-shrink: 0; }
+.presence-disconnect:hover { background: var(--soft); }
+.presence-summary { font-size: 11px; color: var(--primary); margin-bottom: 16px; }
+.presence-empty { margin: 15px 0; line-height: 1.5; }
+.friend-status.online { color: var(--primary); }
+.friend-status.online > span { background: var(--primary); }
+.friend-status.on-break { color: #b88a43; }
+.presence-message { margin: 12px 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 11px; line-height: 1.5; color: var(--text); }
+@media (max-width: 650px) {
+  .presence-account { align-items: flex-start; }
+  .friends-list li { flex-wrap: wrap; }
+}
